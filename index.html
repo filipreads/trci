@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finanční Dashboard — ČSOB</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+:root,[data-theme="light"]{
+--bg:#f7f6f2;--surface:#f9f8f5;--surface-2:#fbfbf9;--surface-offset:#f3f0ec;
+--divider:#dcd9d5;--border:#d4d1ca;
+--text:#28251d;--text-muted:#7a7974;--text-faint:#bab9b4;
+--primary:#01696f;--primary-hover:#0c4e54;--primary-hl:#cedcd8;
+--success:#437a22;--success-hl:#d4dfcc;
+--error:#a13544;--error-hl:#dececb;
+--gold:#d19900;
+--orange:#da7101;
+--shadow-sm:0 1px 2px rgba(40,37,29,.06);
+--shadow-md:0 4px 12px rgba(40,37,29,.08);
+--shadow-lg:0 12px 32px rgba(40,37,29,.12);
+--radius-sm:.375rem;--radius-md:.5rem;--radius-lg:.75rem;--radius-xl:1rem;
+--font-body:'Satoshi',system-ui,sans-serif;
+}
+[data-theme="dark"]{
+--bg:#171614;--surface:#1c1b19;--surface-2:#201f1d;--surface-offset:#22211f;
+--divider:#262523;--border:#393836;
+--text:#cdcca;--text-muted:#797876;--text-faint:#5a5957;
+--primary:#4f98a3;--primary-hover:#227f8b;--primary-hl:#313b3b;
+--success:#6daa45;--success-hl:#3a4435;
+--error:#dd6974;--error-hl:#574848;
+--gold:#e8af34;--gold-hl:#4d4332;
+--orange:#fdab43;
+--shadow-sm:0 1px 2px rgba(0,0,0,.2);
+--shadow-md:0 4px 12px rgba(0,0,0,.3);
+--shadow-lg:0 12px 32px rgba(0,0,0,.4);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100dvh;font-size:1rem}
+a,button,[role=button]{transition:color 180ms,background 180ms,border-color 180ms,box-shadow 180ms,opacity 180ms;cursor:pointer}
+button{display:flex;align-items:center;gap:.375rem;padding:.375rem .875rem;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--surface);color:var(--text-muted)}
+button:hover{background:var(--surface-offset);color:var(--text)}
+input,select{font:inherit;color:inherit}
+table{border-collapse:collapse;width:100%}
+
+/* Layout */
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100dvh}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);padding:1.5rem 1rem;display:flex;flex-direction:column;gap:1.5rem;position:sticky;top:0;height:100dvh;overflow-y:auto}
+.sidebar-logo{display:flex;align-items:center;gap:.625rem;padding:.25rem 0}
+.logo-mark{width:36px;height:36px;flex-shrink:0}
+.logo-text{font-size:1rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.logo-sub{font-size:.7rem;color:var(--text-muted);font-weight:400;letter-spacing:.02em}
+.nav{display:flex;flex-direction:column;gap:.25rem}
+.nav-label{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-faint);padding:.5rem .75rem 0}
+.nav-item{display:flex;align-items:center;gap:.625rem;padding:.5rem .75rem;border-radius:var(--radius-md);font-size:.8125rem;font-weight:500;color:var(--text-muted);text-decoration:none;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--surface-offset);color:var(--text)}
+.nav-item.active{background:var(--primary-hl);color:var(--primary)}
+.nav-icon{width:16px;height:16px;opacity:.7;flex-shrink:0}
+.nav-item.active .nav-icon{opacity:1}
+.sidebar-footer{margin-top:auto;padding-top:1rem;border-top:1px solid var(--divider);font-size:.75rem;color:var(--text-faint)}
+
+/* Main */
+.main{overflow:hidden;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:.875rem 1.5rem;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10;gap:.5rem}
+.topbar-title{font-size:1.125rem;font-weight:700;letter-spacing:-.02em}
+.topbar-controls{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:.375rem;padding:.375rem .875rem;border-radius:var(--radius-md);font-size:.8125rem;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text-muted)}
+.btn:hover{background:var(--surface-offset);color:var(--text)}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn-primary:hover{background:var(--primary-hover)}
+.select-filter{padding:.35rem .75rem;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--surface-2);font-size:.8125rem;width:220px}
+.select-filter:focus{outline:2px solid var(--primary);outline-offset:2px}
+.theme-btn{width:34px;height:34px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--text-muted)}
+.theme-btn:hover{background:var(--surface-offset);color:var(--text)}
+
+/* Content */
+.content{padding:1.5rem;display:flex;flex-direction:column;gap:1.5rem;flex:1}
+.section{display:none}
+.section.active{display:flex;flex-direction:column;gap:1.5rem}
+
+/* KPI Cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;display:flex;flex-direction:column;gap:.5rem;box-shadow:var(--shadow-sm)}
+.kpi-label{font-size:.75rem;font-weight:600;color:var(--text-muted);letter-spacing:.04em;text-transform:uppercase}
+.kpi-value{font-size:1.5rem;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:.75rem;color:var(--text-faint)}
+.kpi-red .kpi-icon{background:var(--error-hl);color:var(--error)}
+.kpi-red .kpi-value{color:var(--error)}
+.kpi-green .kpi-icon{background:var(--success-hl);color:var(--success)}
+.kpi-green .kpi-value{color:var(--success)}
+.kpi-gold .kpi-icon{background:var(--gold-hl);color:var(--gold)}
+.kpi-teal .kpi-icon{background:var(--primary-hl);color:var(--primary)}
+
+/* Charts */
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:1100px){.chart-row{grid-template-columns:1fr}}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;box-shadow:var(--shadow-sm)}
+.chart-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.chart-title{font-size:.875rem;font-weight:700}
+.chart-sub{font-size:.75rem;color:var(--text-muted)}
+.chart-wrap{position:relative;height:220px}
+.chart-wrap.tall{height:300px}
+
+/* Table */
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm)}
+.table-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.table-header-title{font-size:.875rem;font-weight:700}
+.table-search{padding:.35rem .75rem;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--surface-2);font-size:.8125rem;width:220px}
+.table-search:focus{outline:2px solid var(--primary);outline-offset:2px}
+.table-wrap{overflow-x:auto;max-height:500px;overflow-y:auto}
+.data-table th{background:var(--surface-offset);padding:.625rem 1rem;text-align:left;font-size:.7rem;font-weight:700;text-transform:uppercase;border-bottom:1px solid var(--border);position:sticky;top:0}
+.data-table td{padding:.625rem 1rem;border-bottom:1px solid var(--divider);vertical-align:middle;white-space:nowrap}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:var(--surface-offset)}
+.badge{display:inline-flex;padding:.2rem .5rem;border-radius:var(--radius-full,9999px);font-size:.7rem;font-weight:700;letter-spacing:.03em}
+.badge-red{background:var(--error-hl);color:var(--error)}
+.badge-green{background:var(--success-hl);color:var(--success)}
+.amount-neg{color:var(--error);font-variant-numeric:tabular-nums;font-weight:600}
+.amount-pos{color:var(--success);font-variant-numeric:tabular-nums;font-weight:600}
+.balance-num{font-variant-numeric:tabular-nums;color:var(--text-muted)}
+.table-footer{padding:.75rem 1.25rem;border-top:1px solid var(--border);font-size:.75rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem}
+.pagination{display:flex;align-items:center;gap:.375rem}
+.page-btn{width:30px;height:30px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);font-size:.75rem;display:flex;align-items:center;justify-content:center;color:var(--text-muted)}
+.page-btn:hover:not(:disabled){background:var(--surface-offset);color:var(--text)}
+.page-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* Category bars */
+.cat-list{display:flex;flex-direction:column;gap:.75rem}
+.cat-item{display:flex;flex-direction:column;gap:.375rem}
+.cat-meta{display:flex;justify-content:space-between;align-items:center;font-size:.8125rem}
+.cat-name{font-weight:600;color:var(--text)}
+.cat-amount{color:var(--text-muted);font-variant-numeric:tabular-nums}
+.cat-bar-bg{height:6px;background:var(--surface-offset);border-radius:3px;overflow:hidden}
+.cat-bar-fill{height:100%;border-radius:3px;background:var(--primary);transition:width .6s cubic-bezier(.16,1,.3,1)}
+
+/* Upload zone */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius-xl);padding:2.5rem;text-align:center;color:var(--text-muted);transition:border-color .2s,background .2s}
+.upload-zone:hover,.upload-zone.drag-over{border-color:var(--primary)}
+.upload-label{cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:.75rem}
+.upload-icon{width:40px;height:40px;color:var(--text-faint)}
+.upload-text{font-size:.875rem;font-weight:600}
+.upload-sub{font-size:.75rem;color:var(--text-faint)}
+
+/* Mobile nav */
+.mobile-nav{display:none;background:var(--surface);border-bottom:1px solid var(--border);padding:.75rem 1rem;gap:.25rem;overflow-x:auto}
+.mob-nav-item{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.5rem .75rem;border-radius:var(--radius-md);font-size:.65rem;font-weight:600;color:var(--text-muted);white-space:nowrap}
+.mob-nav-item.active{background:var(--primary-hl);color:var(--primary)}
+@media(max-width:900px){.sidebar{display:none}.mobile-nav{display:flex}}
+
+</style>
+</head>
+<body>
+<div class="app">
+<!-- SIDEBAR -->
+<aside class="sidebar">
+<div class="sidebar-logo">
+<svg class="logo-mark" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo">
+<rect width="36" height="36" rx="10" fill="var(--primary)"/>
+<rect x="8" y="18" width="5" height="10" rx="1.5" fill="white" opacity=".6"/>
+<rect x="15.5" y="12" width="5" height="16" rx="1.5" fill="white" opacity=".8"/>
+<rect x="23" y="8" width="5" height="20" rx="1.5" fill="white"/>
+</svg>
+<div>
+<div class="logo-text">FinDash</div>
+<div class="logo-sub">ČSOB · 302773148</div>
+</div>
+</div>
+
+<nav class="nav">
+<div class="nav-label">Přehled</div>
+<button class="nav-item active" data-section="overview" onclick="showSection('overview',this)">
+<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>
+Dashboard
+</button>
+<button class="nav-item" data-section="transactions" onclick="showSection('transactions',this)">
+<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h8M2 12h10"/></svg>
+Transakce
+</button>
+<button class="nav-item" data-section="categories" onclick="showSection('categories',this)">
+<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 2v6l4 2"/></svg>
+Kategorie
+</button>
+<button class="nav-item" data-section="balance" onclick="showSection('balance',this)">
+<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2,12 5,7 8,10 11,5 14,3"/></svg>
+Vývoj zůstatku
+</button>
+<div class="nav-label">Nastavení</div>
+<button class="nav-item" data-section="import" onclick="showSection('import',this)">
+<svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3M2 12h12"/></svg>
+Import dat
+</button>
+</nav>
+
+<div class="sidebar-footer">
+Data: 01/2022 – 05/2026<br>
+2 046 záznamů · CZK
+</div>
+</aside>
+
+<!-- MOBILE NAV -->
+<nav class="mobile-nav">
+<button class="mob-nav-item active" onclick="showSection('overview',this)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>
+Přehled
+</button>
+<button class="mob-nav-item" onclick="showSection('transactions',this)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h8M2 12h10"/></svg>
+Transakce
+</button>
+<button class="mob-nav-item" onclick="showSection('categories',this)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 2v6l4 2"/></svg>
+Kategorie
+</button>
+<button class="mob-nav-item" onclick="showSection('balance',this)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="2,12 5,7 8,10 11,5 14,3"/></svg>
+Zůstatek
+</button>
+<button class="mob-nav-item" onclick="showSection('import',this)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3M2 12h12"/></svg>
+Import
+</button>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+<div class="topbar">
+<div class="topbar-title" id="section-title">Dashboard</div>
+<div class="topbar-controls">
+<select class="select-filter" id="year-filter" onchange="applyFilters()">
+<option value="all">Všechny roky</option>
+<option value="2022">2022</option>
+<option value="2023">2023</option>
+<option value="2024">2024</option>
+<option value="2025">2025</option>
+<option value="2026">2026</option>
+</select>
+<select class="select-filter" id="cat-filter" onchange="applyFilters()">
+<option value="all">Všechny kategorie</option>
+</select>
+<button class="theme-btn" data-theme-toggle aria-label="Přepnout motiv">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+</button>
+</div>
+</div>
+
+<div class="content">
+<!-- OVERVIEW -->
+<section id="section-overview" class="section active">
+<div class="kpi-grid">
+<div class="kpi-card kpi-red">
+<div class="kpi-icon">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22V12M5 12l7-9 7 9M2 12h2M21 12h2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+</div>
+<div class="kpi-label">Celkové výdaje</div>
+<div class="kpi-value" id="kpi-vydaje">6168995 Kč</div>
+<div class="kpi-sub">za celé období</div>
+</div>
+<div class="kpi-card kpi-gold">
+<div class="kpi-icon">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+</div>
+<div class="kpi-label">Průměr / měsíc</div>
+<div class="kpi-value" id="kpi-avg">123379 Kč</div>
+<div class="kpi-sub" id="kpi-avg-sub">za všechny měsíce</div>
+</div>
+<div class="kpi-card kpi-teal">
+<div class="kpi-icon">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M5 7l3 3"/></svg>
+</div>
+<div class="kpi-label">Počet transakcí</div>
+<div class="kpi-value" id="kpi-count">1512</div>
+<div class="kpi-sub">01/2022 – 05/2026</div>
+</div>
+<div class="kpi-card kpi-red">
+<div class="kpi-icon">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3"/></svg>
+</div>
+<div class="kpi-label">Max výdaj</div>
+<div class="kpi-value">80000 Kč</div>
+<div class="kpi-sub">29.10.2024 · ČSAS</div>
+</div>
+</div>
+
+<div class="chart-row">
+<div class="chart-card full">
+<div class="chart-header">
+<div class="chart-title">Měsíční výdaje</div>
+<div class="chart-sub">Celkové výdaje po měsících</div>
+</div>
+<div class="chart-wrap" id="chart-monthly"><canvas id="chart-monthly"></canvas></div>
+</div>
+</div>
+
+<div class="chart-row">
+<div class="chart-card">
+<div class="chart-header">
+<div class="chart-title">Výdaje podle kategorií</div>
+<div class="chart-sub">Top 8 kategorií</div>
+</div>
+<div class="chart-wrap"><canvas id="chart-donut"></canvas></div>
+</div>
+<div class="chart-card">
+<div class="chart-header">
+<div class="chart-title">Top kategorie</div>
+<div class="chart-sub">Podíl na celkových výdajích</div>
+</div>
+<div class="cat-list" id="cat-bars"></div>
+</div>
+</div>
+</section>
+
+<!-- TRANSACTIONS -->
+<section id="section-transactions" class="section">
+<div class="table-card">
+<div class="table-header">
+<div class="table-header-title">Všechny transakce</div>
+<div style="display:flex;gap:.5rem;flex-wrap:wrap">
+<input type="text" class="table-search" id="tbl-search" placeholder="Hledat popis, kategorii…" oninput="filterTable()">
+</div>
+</div>
+<div class="table-wrap">
+<table class="data-table">
+<thead>
+<tr>
+<th onclick="sortTable('datum_sort')" style="cursor:pointer">Datum ↕</th>
+<th onclick="sortTable('kategorie')" style="cursor:pointer">Kategorie ↕</th>
+<th>Popis</th>
+<th onclick="sortTable('castka')" style="cursor:pointer;text-align:right">Částka ↕</th>
+<th style="text-align:right">Zůstatek</th>
+</tr>
+</thead>
+<tbody id="tbl-body"></tbody>
+</table>
+</div>
+<div class="table-footer">
+<span id="tbl-info">Načítám…</span>
+<div class="pagination" id="tbl-pagination"></div>
+</div>
+</div>
+</section>
+
+<!-- CATEGORIES -->
+<section id="section-categories" class="section">
+<div class="chart-row">
+<div class="chart-card full">
+<div class="chart-header">
+<div class="chart-title">Výdaje dle kategorií — sloupcový přehled</div>
+</div>
+<div class="chart-wrap tall"><canvas id="chart-cat-bar"></canvas></div>
+</div>
+</div>
+<div class="table-card">
+<div class="table-header"><div class="table-header-title">Detailní přehled kategorií</div></div>
+<div class="table-wrap">
+<table class="data-table">
+<thead><tr><th>Kategorie</th><th style="text-align:right">Celkem výdaj</th><th style="text-align:right">Počet transakcí</th><th style="text-align:right">Průměr/transakce</th></tr></thead>
+<tbody id="cat-table-body"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<!-- BALANCE -->
+<section id="section-balance" class="section">
+<div class="info-strip">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M5 7l3 3l3-3M2 12h2M21 12h2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+Zobrazuje zůstatek účtu 302773148/0300 po každé transakci v čase
+</div>
+<div class="chart-card">
+<div class="chart-header">
+<div class="chart-title">Vývoj zůstatku</div>
+<div class="chart-sub">Denní zůstatek 2022–2026</div>
+</div>
+<div class="chart-wrap" style="height:350px"><canvas id="chart-balance"></canvas></div>
+</div>
+</section>
+
+<!-- IMPORT -->
+<section id="section-import" class="section">
+<div class="chart-card">
+<div class="chart-header"><div class="chart-title">Import CSV souboru</div></div>
+<p style="font-size:.875rem;color:var(--text-muted);margin-bottom:1.5rem">Nahraj nový výpis z internetového bankovnictví (ČSOB formát) — dashboard se automaticky aktualizuje.</p>
+<div id="import-status" style="margin-top:1rem;font-size:.875rem;color:var(--text-faint)"></div>
+<div class="upload-zone" id="drop-zone">
+<label class="upload-label" for="csv-input">
+<svg class="upload-icon" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 5v20M12 13l8-8 8 8M2 12h2M21 12h2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42"/></svg>
+<div class="upload-text">Přetáhni soubor sem nebo klikni pro výběr</div>
+<div class="upload-sub">Podporuje .csv výpisy z ČSOB internetového bankovnictví</div>
+</label>
+<input type="file" id="csv-input" accept=".csv" onchange="handleFileUpload(this.files[0])">
+</div>
+</div>
+<div class="chart-card">
+<div class="chart-header">
+<div class="chart-title">Formát CSV</div>
+<div class="chart-sub">Akceptovaný formát má sloupce: datum, kategorie, částka, zpráva…</div>
+</div>
+<div class="table-card">
+<div class="table-header">
+<div class="table-header-title">CSV příklad</div>
+</div>
+<div class="table-wrap">
+<table class="data-table">
+<thead>
+<tr>
+<th onclick="sortTable('datum_sort')" style="cursor:pointer">Datum ↕</th>
+<th onclick="sortTable('kategorie')" style="cursor:pointer">Kategorie ↕</th>
+<th onclick="sortTable('castka')" style="cursor:pointer;text-align:right">Částka ↕</th>
+<th onclick="sortTable('zpráva')" style="text-align:left">Zpráva</th>
+</tr>
+</thead>
+<tbody id="cat-table-body">
+<tr>
+<td>2024-01-01</td>
+<td>Výdaj</td>
+<td>100</td>
+<td>Nákup v obchodě</td>
+</tr>
+<tr>
+<td>2024-01-02</td>
+<td>Příjem</td>
+<td>500</td>
+<td>Plat od ČSOB</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
